@@ -1,14 +1,18 @@
 <?php
+# кодування UTF-8
+
+version_compare(PHP_VERSION, '7.0', '>=') or die('PHP >= 7.0 required');
+
 ##### ВНИМАНИЕ
 // Этот файл для того, чтобы можно было в форме заносить пользователей с токенами
-// Спрячьте этот файл в папку, где требуется особый доступ, а затем уберите блокирующий "return" (он строчкой ниже)
-//return;
-/////upd:2026/05/22
+// Спрячьте этот файл в папку, где требуется особый доступ
+/////upd:2026/12/03
 ini_set("display_errors" , 1);
 error_reporting(E_ALL);
 ini_set('display_startup_errors', 1);
 
 @ob_end_clean();
+ob_start();
 
 header('Cache-Control: no-store, no-cache, must-revalidate', true);
 header('Content-Type: text/html; charset=utf-8', true);
@@ -24,7 +28,8 @@ header('X-UA-Compatible: IE=edge', true); /* 4 MSIE */
 	$small = 'abcdefghijklmnopqrstuvwxyz';
 	$large = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 	$numbers = '1234567890';
-	for ($i = 0; $i < $len; $i++) {
+	$password .= (mt_rand(0, 1) ? $large[mt_rand(0, 25)] : $small[mt_rand(0, 25)]);
+	for ($i = 1; $i < $len; $i++) {
         switch (mt_rand(1, 3)) {
             case 3 :
                 $password .= $large [mt_rand(0, 25)];
@@ -49,13 +54,22 @@ header('X-UA-Compatible: IE=edge', true); /* 4 MSIE */
 	
 	function secret($data = ''){
 	$scode = false;
-	if (preg_match('#([a-z0-9]{8,50})#ui', $data, $s)) {
+	if (preg_match('#([a-z][a-z0-9]{7,50})#ui', $data, $s)) {
 	$scode = (string)$s[1]; }
 	return $scode ? $scode:passgen(mt_rand(8,20));
 	}
 	
+	$allowedApps = [
+		6463690 => 'Маруся',
+		2274003 => 'VK Android',
+		3140623 => 'VK iPhone',
+		3682744 => 'VK iPad',
+		3502557 => 'VK Windows Phone',
+		3697615 => 'VK Windows Desktop'
+	];
+
 	$bptime = (int)time();
-	$clubID = -115944550;//github.com/lordralinc/iris_cm_api_emulator
+	$clubID = -115944550;//github.com/S1S13AF7/iris_cm_api_emulator
 	$secret = secret((string)@$_POST['secret']);
 	
 	$token  = token((string)@$_POST ['token']);
@@ -116,65 +130,100 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 		//return;
 	} elseif ($userId > 0) {
 	
-		sleep(0.42);
-		
-		$query = "SELECT * FROM `userbot_data` WHERE `id_user` = '{$userId}';";
-		$u = UbDbUtil::selectOne($query);
-		if ($u){
-		if (strlen((string)@$u["secret"])>8) $secret = (string)@$u['secret'];
-		}
-		
-		$q = 'INSERT INTO userbot_data SET id_user = ' . UbDbUtil::intVal($userId);
-		$q.= ', access = ' . UbDbUtil::intVal($userId);
-		if ($token=token($token)) {
-		$q.= ', token = ' . UbDbUtil::stringVal($token);
-		}
-		if ($btoken=token($btoken)) {
-		$q.= ', btoken = ' . UbDbUtil::stringVal($btoken);
-		}
-		if ($ctoken=token($ctoken)) {
-		$q.= ', ctoken = ' . UbDbUtil::stringVal($ctoken);
-		}
-		if ($mtoken=token($mtoken)) {
-		$q.= ', mtoken = ' . UbDbUtil::stringVal($mtoken);
-		}
-		$q.=', bptime = ' . UbDbUtil::intVal($bptime)
-			. ', secret = ' . UbDbUtil::stringVal($secret)
-			. ' ON DUPLICATE KEY UPDATE ';
-		if ($token=token($token)) {
-		$q.= 'token = VALUES(token),';
-		}
-		if ($btoken=token($btoken)) {
-		$q.= 'btoken = VALUES(btoken),';
-		}
-		if ($ctoken=token($ctoken)) {
-		$q.= 'ctoken = VALUES(ctoken),';
-		}
-		if ($mtoken=token($mtoken)) {
-		$q.= 'mtoken = VALUES(mtoken),';
-		}
+		usleep(420000);
+		$app = $vk->vkRequest('apps.get', '');
+		$appId = (int)@$app['response']['items'][0]['id'];
+		$appTitle = (string)@$app['response']['items'][0]['title'];
+		if (!isset($allowedApps[$appId])) {
+			echo '<h1>Ошибище</h1>';
+			echo '<p>Неподходящий клиент (' . htmlspecialchars($appTitle ?: ('app:' . $appId)) . '). Нужен токен Маруси или официального ВК.</p>';
+		} else {
+			usleep(420000);
+			$colsRes = UbDbUtil::select("SHOW COLUMNS FROM `userbot_data`");
+			$colsMap = [];
+			foreach ($colsRes as $c) {
+				$colsMap[$c['Field']] = true;
+			}
+			if (!isset($colsMap['token1'])) {
+				try {
+					UbDbUtil::query("ALTER TABLE `userbot_data` ADD `token1` varchar(250) NOT NULL DEFAULT '' AFTER `" . (isset($colsMap['token']) ? 'token' : 'id_user') . "`");
+					$colsMap['token1'] = true;
+				} catch (\Throwable $e) {
+				}
+			}
 
-		$q.= ' bptime = VALUES(bptime)'
-			. ', secret = VALUES(secret)';
-		
-		UbDbUtil::query("$q;");		unset($q);
-		$actual_link = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]".str_replace('adduser', 'callback', $_SERVER['SCRIPT_NAME']);
-		$msg = '+api ' . htmlspecialchars($secret) . ' ' . $actual_link ; sleep(0.42);
-		if (preg_match('#(ngrok|local)#ui',@$_SERVER['HTTP_HOST'])){$reg=[]; /* через ngrok пише отличный от 200 ответ. (307) */ } else 
-		$reg = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . -174105461 . "&message=".urlencode($msg)); sleep(0.42);
-		if ((int)@$clubID < 0) {
-		$Alt = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . $clubID . "&message=".urlencode($msg)); sleep(0.42);//github.com/lordralinc/iris_cm_api_emulator
-		} //отправка +api секрет сервер модулю эмулятору (LP4CB)
-	if (isset($reg['error'])) {
-		echo '<h1>Ошибище</h1>';
-		echo '<p>' . $reg['error']['error_msg'] . ' (' . $reg['error']['error_code'] . ')</p>';
-		//return;
-	} else {
-		echo UB_ICON_SUCCESS . ' Добавлено!?//но это не точно.<br />'/*
-	. 'Теперь в лс бота введите "+api ' . htmlspecialchars($_POST['secret']) . ' ' . $actual_link . '"'*/
-	;
-	return;
-	}//ok!?
+			$query = "SELECT * FROM `userbot_data` WHERE `id_user` = '{$userId}';";
+			$u = UbDbUtil::selectOne($query);
+			if ($u){
+			if (preg_match('/^[a-z][a-z0-9]{7,}$/i', (string)@$u["secret"])) $secret = (string)@$u['secret'];
+			}
+			
+			$q = 'INSERT INTO userbot_data SET id_user = ' . UbDbUtil::intVal($userId);
+			$q.= ', access = ' . UbDbUtil::stringVal(($u && !empty($u['access'])) ? $u['access'] : (string)$userId);
+			if ($token=token($token)) {
+			if (isset($colsMap['token'])) {
+			$q.= ', token = ' . UbDbUtil::stringVal($token);
+			}
+			$q.= ', token1 = ' . UbDbUtil::stringVal($token);
+			}
+			if ($btoken=token($btoken)) {
+			$q.= ', btoken = ' . UbDbUtil::stringVal($btoken);
+			}
+			if ($ctoken=token($ctoken)) {
+			$q.= ', ctoken = ' . UbDbUtil::stringVal($ctoken);
+			}
+			if ($mtoken=token($mtoken)) {
+			$q.= ', mtoken = ' . UbDbUtil::stringVal($mtoken);
+			}
+			$q.=', bptime = ' . UbDbUtil::intVal($bptime)
+				. ', secret = ' . UbDbUtil::stringVal($secret);
+			if (isset($colsMap['info'])) {
+			$q.= ', info = ' . UbDbUtil::stringVal('ОК (' . $allowedApps[$appId] . ')');
+			}
+			$q.= ' ON DUPLICATE KEY UPDATE ';
+			if ($token=token($token)) {
+			if (isset($colsMap['token'])) {
+			$q.= 'token = VALUES(token),';
+			}
+			$q.= 'token1 = VALUES(token1),';
+			}
+			if ($btoken=token($btoken)) {
+			$q.= 'btoken = VALUES(btoken),';
+			}
+			if ($ctoken=token($ctoken)) {
+			$q.= 'ctoken = VALUES(ctoken),';
+			}
+			if ($mtoken=token($mtoken)) {
+			$q.= 'mtoken = VALUES(mtoken),';
+			}
+
+			$q.= ' bptime = VALUES(bptime)'
+				. ', secret = VALUES(secret)';
+			if (isset($colsMap['info'])) {
+			$q.= ', info = VALUES(info)';
+			}
+			
+			UbDbUtil::query("$q;");		unset($q);
+			$actual_link = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]".str_replace('adduser', 'callback', $_SERVER['SCRIPT_NAME']);
+			$msg = '+api ' . htmlspecialchars($secret) . ' ' . $actual_link ; usleep(420000);
+			if (preg_match('#(ngrok|local)#ui',@$_SERVER['HTTP_HOST'])){$reg=[]; /* через ngrok пише отличный от 200 ответ. (307) */ } else 
+			$reg = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . -174105461 . "&message=".urlencode($msg)); usleep(420000);
+			if ((int)@$clubID < 0) {
+			$Alt = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . $clubID . "&message=".urlencode($msg)); usleep(420000);//://github.com
+			} //отправка +api секрет сервер модулю эмулятору (LP4CB)
+		if (isset($reg['error'])) {
+			echo '<h1>Ошибище</h1>';
+			echo '<p>' . $reg['error']['error_msg'] . ' (' . $reg['error']['error_code'] . ')</p>';
+			//return;
+		} else {
+			echo UB_ICON_SUCCESS . ' Добавлено!?//но это не точно.<br />'/*
+		. 'Теперь в лс бота введите "+api ' . htmlspecialchars($_POST['secret']) . ' ' . $actual_link . '"'*/
+		;
+		echo '</div></body></html>';
+		@ob_end_flush();
+		exit();
+		}//ok!?
+		}//allowedApps
 	}//userid
 	}//$d
 
@@ -189,9 +238,9 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 <form action="" method="post">
 <table>
 <tr title="Основной токен.">
-	<td>KM Токен</td>
+	<td>1й Токен</td>
 	<td><input type="text" name="token" value="<?php echo $token; ?>" placeholder="Токен" style="max-width:200px">
-	<a href="https://oauth.vk.com/authorize?client_id=2685278&display=mobile&scope=notify,friends,photos,audio,video,docs,status,notes,pages,wall,groups,messages,offline,notifications&redirect_uri=https://oauth.vk.com/blank.html&response_type=token&v=5.92" 
+	<a href="https://vkhost.github.io/" 
 	  target="_blank" rel="external">»</a>
 	</td>
 </tr>
@@ -224,11 +273,13 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 </tr>
 <tr>
 	<td></td>
-	<td><input type="submit" value="Добавить"></td>
+	<td><input type="submit" value="Добавить" /></td>
 </tr>
 </table>
 </form>
 </div>
 </body>
-</html><?php 
-//end.
+</html><?php
+@ob_end_flush();
+exit();
+#EOF
