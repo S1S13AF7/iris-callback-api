@@ -1,5 +1,8 @@
 <?php
-//upd:2021/09/23
+# кодування UTF-8
+
+version_compare(PHP_VERSION, '7.0', '>=') or die('PHP >= 7.0 required');
+
 define('VK_API_VERSION', '5.131');
 
 define('VK_BOT_ERROR_UNKNOWN', 1);
@@ -60,9 +63,89 @@ class UbVkApi {
 	private $AppID=0;
 	private $proxy=False;
 	private $agent="Dalvik/2.1.0 (Linux; U; Android 8.1.0; SDK 27; armeabi-v7a; unknown Android SDK built for armeabi-v7a; en)";
+	private static $cfgCache = null;
+	private static $proxyAlive = null;
 
 	public function __construct($token) {
 		$this->token = $token;
+		self::getProxyConfig();
+	}
+
+	private static function getProxyConfig($saveData = null) {
+		$confFile = __DIR__ . '/VkApi.json';
+		$defaults = [
+			'proxy_url' => 'http://127.0.0.1:18080',
+			'direct_ok' => true,
+			'proxy_ok' => false,
+			'force_proxy' => false
+		];
+		if ($saveData !== null && is_array($saveData)) {
+			self::$cfgCache = $saveData;
+			if (empty($saveData)) {
+				@file_put_contents($confFile, "\xEF\xBB\xBF");
+			} else {
+				$json = json_encode($saveData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+				$json = preg_replace_callback('/^( +)/m', function ($m) {
+					return str_repeat("\t", intdiv(strlen($m[1]), 4));
+				}, $json);
+				@file_put_contents($confFile, $json . "\n");
+			}
+			return self::$cfgCache;
+		}
+		if (self::$cfgCache !== null) {
+			return self::$cfgCache;
+		}
+		$needSave = false;
+		$cfg = [];
+		if (!is_file($confFile)) {
+			$cfg = $defaults;
+			$needSave = true;
+		} else {
+			$raw = (string)@file_get_contents($confFile);
+			$raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+			if (trim($raw) === '') {
+				$cfg = $defaults;
+				$needSave = true;
+			} else {
+				$parsed = json_decode($raw, true);
+				if (is_array($parsed)) {
+					$cfg = $parsed;
+				} else {
+					self::$cfgCache = $defaults;
+					return self::$cfgCache;
+				}
+			}
+		}
+		foreach ($defaults as $k => $v) {
+			if (!array_key_exists($k, $cfg)) {
+				$cfg[$k] = $v;
+				$needSave = true;
+			}
+		}
+		if ($needSave) {
+			return self::getProxyConfig($cfg);
+		}
+		self::$cfgCache = $cfg;
+		return self::$cfgCache;
+	}
+
+	private static function checkProxyAlive($proxyUrl) {
+		if (self::$proxyAlive !== null) {
+			return self::$proxyAlive;
+		}
+		$parts = @parse_url(trim((string)$proxyUrl));
+		if (empty($parts['host']) || empty($parts['port'])) {
+			self::$proxyAlive = false;
+			return false;
+		}
+		$fp = @fsockopen($parts['host'], (int)$parts['port'], $errno, $errstr, 0.5);
+		if (is_resource($fp)) {
+			fclose($fp);
+			self::$proxyAlive = true;
+			return true;
+		}
+		self::$proxyAlive = false;
+		return false;
 	}
 
 	public function addBotToChat($bot_id, $chatId, $bp = false) {
@@ -281,19 +364,50 @@ class UbVkApi {
 	}
 
 	function curl2($url, $data = null, $headers = null) {
+		$cfg = self::getProxyConfig();
+		$wantProxy = ($this->proxy || !$cfg['direct_ok'] || $cfg['force_proxy']);
+		$useProxy = false;
+		if ($wantProxy && !empty($cfg['proxy_url'])) {
+			$alive = self::checkProxyAlive($cfg['proxy_url']);
+			if ($alive) {
+				$useProxy = true;
+				if (!$cfg['proxy_ok']) {
+					$cfg['proxy_ok'] = true;
+					self::getProxyConfig($cfg);
+				}
+			} else {
+				if ($cfg['proxy_ok']) {
+					$cfg['proxy_ok'] = false;
+					self::getProxyConfig($cfg);
+				}
+			}
+		}
+
 		$cUrl = curl_init( $url );
 		curl_setopt($cUrl, CURLOPT_URL, $url);
-		curl_setopt($cUrl, CURLOPT_TIMEOUT, 2);
+		curl_setopt($cUrl, CURLOPT_TIMEOUT, 4);
 		curl_setopt($cUrl, CURLOPT_FAILONERROR, true); 
 		curl_setopt($cUrl, CURLOPT_RETURNTRANSFER, 1);
 		curl_setopt($cUrl, CURLOPT_SSL_VERIFYPEER, 0);
 		curl_setopt($cUrl, CURLOPT_SSL_VERIFYHOST, 0);
 #		curl_setopt($cUrl,CURLOPT_FOLLOWLOCATION, true);
 
-		if ($this->proxy) {
-		/* тут можно задать прокси, тип */
-#		curl_setopt($cUrl,CURLOPT_PROXY, "тут_прокси_и_:порт"); 
-#		curl_setopt($cUrl,CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5); 
+		if ($useProxy) {
+			$parts = @parse_url(trim((string)$cfg['proxy_url']));
+			$scheme = strtolower($parts['scheme'] ?? 'http');
+			$proxyAddr = $parts['host'] . ':' . $parts['port'];
+			curl_setopt($cUrl, CURLOPT_PROXY, $proxyAddr);
+			if ($scheme === 'socks5' || $scheme === 'socks5h') {
+				curl_setopt($cUrl, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5_HOSTNAME);
+			} elseif ($scheme === 'socks4') {
+				curl_setopt($cUrl, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS4);
+			} else {
+				curl_setopt($cUrl, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
+			}
+			if (!empty($parts['user'])) {
+				$auth = $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '');
+				curl_setopt($cUrl, CURLOPT_PROXYUSERPWD, $auth);
+			}
 		}
 
 		if ($data) {
@@ -313,8 +427,20 @@ class UbVkApi {
 		}
 
 		$response = curl_exec( $cUrl );
+		$curlErr = curl_errno( $cUrl );
 		curl_close( $cUrl );
 
+		if (!$useProxy && $curlErr !== 0 && $cfg['direct_ok']) {
+			$cfg['direct_ok'] = false;
+			self::getProxyConfig($cfg);
+			if (!empty($cfg['proxy_url']) && self::checkProxyAlive($cfg['proxy_url'])) {
+				$cfg['proxy_ok'] = true;
+				self::getProxyConfig($cfg);
+				return $this->curl2($url, $data, $headers);
+			}
+		}
+
+		$this->proxy = False;
 		return $response;
 	}
 
