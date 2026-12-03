@@ -21,16 +21,16 @@ class UbDataManager {
 		if (!is_array($u)) {
 			return $u;
 		}
-		if (!array_key_exists('token2', $u)) {
+		if (!array_key_exists('token1', $u)) {
 			try {
-				UbDbUtil::query("ALTER TABLE `userbot_data` ADD `token2` varchar(255) NOT NULL DEFAULT '' AFTER `token`");
+				UbDbUtil::query("ALTER TABLE `userbot_data` ADD `token1` varchar(255) NOT NULL DEFAULT '' AFTER `token`");
 			} catch (\Throwable $e) {
 				# ігноруємо, якщо колонка вже додана
 			}
-			$u['token2'] = '';
+			$u['token1'] = '';
 		}
-		if (!empty($u['token2'])) {
-			$u['token'] = $u['token2'];
+		if (!empty($u['token1'])) {
+			$u['token'] = $u['token1'];
 		}
 		return $u;
 	}
