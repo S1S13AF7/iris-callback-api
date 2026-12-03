@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS `userbot_bind` (
 
 CREATE TABLE IF NOT EXISTS `userbot_data` (
   `id_user` bigint(12) NOT NULL DEFAULT 0,
-  `token2` varchar(250) NOT NULL DEFAULT '',
+  `token1` varchar(250) NOT NULL DEFAULT '',
   `btoken` varchar(250) NOT NULL DEFAULT '',
   `ctoken` varchar(250) NOT NULL DEFAULT '',
   `mtoken` varchar(250) NOT NULL DEFAULT '',
