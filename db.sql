@@ -1,24 +1,24 @@
-SET SQL_MODE="NO_AUTO_VALUE_ON_ZERO";
-SET AUTOCOMMIT=0;
+-- кодування UTF-8
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+SET AUTOCOMMIT = 0;
 START TRANSACTION;
 SET time_zone = "+00:00";
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8 */;
-
+/*!40101 SET NAMES utf8mb4 */;
 
 CREATE TABLE IF NOT EXISTS `userbot_bind` (
-  `platform` enum('vk','tg') NOT NULL DEFAULT 'vk',
-  `id_user` bigint(20) UNSIGNED NOT NULL DEFAULT 0,
-  `code` varchar(8) NOT NULL DEFAULT '',
-  `date` int(11) UNSIGNED NOT NULL DEFAULT 0,
+  `platform` enum('хз','vk','tg') NOT NULL DEFAULT 'хз',
+  `id_user` bigint(20) NOT NULL DEFAULT 0,
+  `code` varchar(8) NOT NULL,
+  `date` bigint(20) UNSIGNED NOT NULL DEFAULT 0,
   `id_chat` bigint(20) UNSIGNED NOT NULL DEFAULT 0,
   `id_duty` bigint(20) NOT NULL DEFAULT 0,
-  `title` text NOT NULL DEFAULT '',
-  PRIMARY KEY (`id_user`,`code`)
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `title` text NOT NULL,
+  PRIMARY KEY (`platform`,`id_user`,`code`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
 
 --
 -- Структура таблиці `userbot_data`
@@ -26,13 +26,13 @@ CREATE TABLE IF NOT EXISTS `userbot_bind` (
 
 CREATE TABLE IF NOT EXISTS `userbot_data` (
   `id_user` bigint(12) NOT NULL DEFAULT 0,
-  `token` varchar(250) NOT NULL DEFAULT '',
+  `token2` varchar(250) NOT NULL DEFAULT '',
   `btoken` varchar(250) NOT NULL DEFAULT '',
   `ctoken` varchar(250) NOT NULL DEFAULT '',
   `mtoken` varchar(250) NOT NULL DEFAULT '',
-  `bptime` int(11) UNSIGNED NOT NULL DEFAULT 0,
+  `bptime` bigint(20) UNSIGNED NOT NULL DEFAULT 0,
   `secret` varchar(100) NOT NULL DEFAULT '',
-  `access` text NOT NULL DEFAULT '',
+  `access` text NOT NULL,
   PRIMARY KEY (`id_user`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
 COMMIT;
