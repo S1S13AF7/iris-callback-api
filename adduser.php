@@ -6,7 +6,7 @@ version_compare(PHP_VERSION, '7.0', '>=') or die('PHP >= 7.0 required');
 ##### ВНИМАНИЕ
 // Этот файл для того, чтобы можно было в форме заносить пользователей с токенами
 // Спрячьте этот файл в папку, где требуется особый доступ
-/////upd:2026/12/03
+/////upd:2026/12/04
 ini_set("display_errors" , 1);
 error_reporting(E_ALL);
 ini_set('display_startup_errors', 1);
@@ -87,6 +87,16 @@ echo '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <meta name="viewport" content="initial-scale=1,width=device-width" />
 <style type="text/css">
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;outline:none}
+html{line-height:1.15;-webkit-text-size-adjust:100%}
+@supports (color-scheme: dark light){
+	:root{--bg:#fafafa;--fg:#050505;--lnk:#0000ee}
+	@media (prefers-color-scheme: dark){
+		:root{--bg:#050505;--fg:#fafafa;--lnk:#808080}
+	}
+	body[style]{background:var(--bg) !important;color:var(--fg) !important}
+	a[style]{color:var(--lnk) !important}
+}
 	html, body, table, * { margin: 0 auto; text-align: center; }
 	body { background:transparent; margin: auto; padding: 8px; }
 	a:link, a:visited { color: darkblue; text-decoration:none; } 
