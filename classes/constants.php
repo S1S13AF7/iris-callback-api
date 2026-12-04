@@ -20,11 +20,4 @@ if (!defined('UB_ERROR_CANT_BIND_CHAT')) {
 	define('UB_ERROR_CANT_BIND_CHAT', 10);
 }
 
-# Коди помилок VK API
-if (!defined('VK_BOT_ERROR_ACCESS_DENIED')) {
-	define('VK_BOT_ERROR_ACCESS_DENIED', 15);
-}
-if (!defined('VK_BOT_ERROR_CANT_DELETE_FOR_ALL_USERS')) {
-	define('VK_BOT_ERROR_CANT_DELETE_FOR_ALL_USERS', 924);
-}
 #EOF
