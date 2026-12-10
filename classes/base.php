@@ -9,6 +9,10 @@ define('CLASSES_PATH', __DIR__ . '/');
 $db_conf = CLASSES_PATH . 'db.php';
 $db_example = CLASSES_PATH . 'db.example.php';
 
+if (is_file(CLASSES_PATH . 'constants.php')) {
+	require_once(CLASSES_PATH . 'constants.php');
+}
+
 if (!is_file($db_conf) && is_file($db_example)) {
 	@copy($db_example, $db_conf);
 }
