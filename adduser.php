@@ -6,7 +6,7 @@ version_compare(PHP_VERSION, '7.0', '>=') or die('PHP >= 7.0 required');
 ##### ВНИМАНИЕ
 // Этот файл для того, чтобы можно было в форме заносить пользователей с токенами
 // Спрячьте этот файл в папку, где требуется особый доступ
-/////upd:2026/12/03
+/////upd:2026/12/04,10 (вернув пока не забув)
 ini_set("display_errors" , 1);
 error_reporting(E_ALL);
 ini_set('display_startup_errors', 1);
@@ -87,10 +87,24 @@ echo '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <meta name="viewport" content="initial-scale=1,width=device-width" />
 <style type="text/css">
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;outline:none}
+html{line-height:1.15;-webkit-text-size-adjust:100%}
+@supports (color-scheme: dark light){
+	:root{--bg:#fafafa;--fg:#050505;--lnk:#0000ee}
+	@media (prefers-color-scheme: dark){
+		:root{--bg:#050505;--fg:#fafafa;--lnk:#808080}
+	}
+	body[style]{background:var(--bg) !important;color:var(--fg) !important}
+	a[style]{color:var(--lnk) !important}
+}
 	html, body, table, * { margin: 0 auto; text-align: center; }
 	body { background:transparent; margin: auto; padding: 8px; }
 	a:link, a:visited { color: darkblue; text-decoration:none; } 
 	a:hover { color: Green; } 
+	.err, h1, h1 + p { color: #c00 !important; }
+	@media (prefers-color-scheme: dark) {
+		.err, h1, h1 + p { color: #ff6b6b !important; }
+	}
 </style></head><body style="margin:0px auto;max-width:800px;min-widht:100px;">
 <div style="margin: 0 auto; max-width: 600px; padding: 4% 0; border:#911 solid; opacity:0.9; background: WhiteSmoke;"/>
 ';
@@ -138,6 +152,30 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 			echo '<h1>Ошибище</h1>';
 			echo '<p>Неподходящий клиент (' . htmlspecialchars($appTitle ?: ('app:' . $appId)) . '). Нужен токен Маруси или официального ВК.</p>';
 		} else {
+			usleep(420000);
+			$permRes = $vk->vkRequest('account.getAppPermissions', '');
+			$perms = (int)@$permRes['response'];
+			$needPerms = [
+				2 => 'friends',
+				4096 => 'messages',
+				65536 => 'offline'
+			];
+			$missPerms = [];
+			foreach ($needPerms as $bit => $label) {
+				if (($perms & $bit) !== $bit) {
+					$missPerms[] = $label;
+				}
+			}
+			if (isset($permRes['error']) || $missPerms) {
+				echo '<h1>Ошибище</h1>';
+				if (isset($permRes['error'])) {
+					echo '<p>Не удалось проверить права токена ('
+						. (int)@$permRes['error']['error_code'] . ').</p>';
+				} else {
+					echo '<p>Не хватает прав токена: '
+						. implode(', ', $missPerms) . '.</p>';
+				}
+			} else {
 			usleep(420000);
 			$colsRes = UbDbUtil::select("SHOW COLUMNS FROM `userbot_data`");
 			$colsMap = [];
@@ -206,7 +244,10 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 			UbDbUtil::query("$q;");		unset($q);
 			$actual_link = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]".str_replace('adduser', 'callback', $_SERVER['SCRIPT_NAME']);
 			$msg = '+api ' . htmlspecialchars($secret) . ' ' . $actual_link ; usleep(420000);
-			if (preg_match('#(ngrok|local)#ui',@$_SERVER['HTTP_HOST'])){$reg=[]; /* через ngrok пише отличный от 200 ответ. (307) */ } else 
+			if (preg_match('#(ngrok|local|trycloudflare)#ui',@$_SERVER['HTTP_HOST'])){
+			$actual_link = 'http://localhost' . str_replace('adduser', 'callback', $_SERVER['SCRIPT_NAME']);
+			$msg = '+api ' . htmlspecialchars($secret) . ' ' . $actual_link;
+			$reg = []; /* через ngrok пише отличный от 200 ответ. (307) */ } else 
 			$reg = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . -174105461 . "&message=".urlencode($msg)); usleep(420000);
 			if ((int)@$clubID < 0) {
 			$Alt = $vk->vkRequest('messages.send', 'random_id=' . mt_rand(0, 2000000000) . '&user_id=' . $clubID . "&message=".urlencode($msg)); usleep(420000);//://github.com
@@ -223,6 +264,7 @@ if (isset($_POST['token']) || isset($_POST['mtoken']) || isset($_POST['btoken'])
 		@ob_end_flush();
 		exit();
 		}//ok!?
+		}//perms
 		}//allowedApps
 	}//userid
 	}//$d
